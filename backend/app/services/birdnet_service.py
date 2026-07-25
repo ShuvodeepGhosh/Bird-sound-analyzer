@@ -5,6 +5,7 @@ import uuid
 import shutil
 import asyncio
 import logging
+from typing import Any
 from pathlib import Path
 from fastapi import UploadFile
 
@@ -45,12 +46,20 @@ class BirdNetService:
             logger.error(f"Failed to save upload file: {str(e)}")
             raise InvalidAudioError("Could not save the uploaded file")
 
-    async def analyze(self, file: UploadFile, lat: float | None = None, lon: float | None = None, denoise: bool = False) -> BirdAnalysisResponse:
+    async def analyze(
+        self, 
+        file: UploadFile, 
+        lat: float | None = None, 
+        lon: float | None = None, 
+        denoise: bool = False,
+        fast_mode: bool = False,
+        background_tasks: Any = None
+    ) -> BirdAnalysisResponse:
         from datetime import datetime
         from birdnetlib import Recording
-        from app.core.analyzer import get_analyzer
+        from app.core.analyzer import get_analyzer, get_inference_lock
 
-        logger.info(f"Upload started: {file.filename}, denoise: {denoise}")
+        logger.info(f"Upload started: {file.filename}, denoise: {denoise}, fast_mode: {fast_mode}")
         self.validate_file(file.filename, file.size)
         
         file_id = str(uuid.uuid4())
@@ -107,7 +116,8 @@ class BirdNetService:
                     str(temp_audio_path),
                     **kwargs
                 )
-                recording.analyze()
+                with get_inference_lock():
+                    recording.analyze()
                 
                 # Known non-bird noise classes in BirdNET
                 NOISE_CLASSES = {
@@ -133,14 +143,22 @@ class BirdNetService:
             from app.services.bird_info_service import bird_info_service
             
             unique_species = list(set(det['scientific_name'] for det in raw_detections))
-            info_tasks = {species: bird_info_service.get_bird_info(species) for species in unique_species}
-            
-            # Wait for all info to be fetched concurrently
             info_results = {}
+            
             if unique_species:
-                results = await asyncio.gather(*info_tasks.values())
-                for species, result in zip(info_tasks.keys(), results):
-                    info_results[species] = result
+                if fast_mode:
+                    for species in unique_species:
+                        if species in bird_info_service.cache:
+                            info_results[species] = bird_info_service.cache[species]
+                        else:
+                            info_results[species] = {}
+                            if background_tasks:
+                                background_tasks.add_task(bird_info_service.get_bird_info, species)
+                else:
+                    info_tasks = {species: bird_info_service.get_bird_info(species) for species in unique_species}
+                    results = await asyncio.gather(*info_tasks.values())
+                    for species, result in zip(info_tasks.keys(), results):
+                        info_results[species] = result
             
             detections = []
             for det in raw_detections:

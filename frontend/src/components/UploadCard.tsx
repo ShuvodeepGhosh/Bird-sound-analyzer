@@ -16,9 +16,10 @@ interface UploadCardProps {
   onLocationUpdate?: (lat: number, lon: number) => void;
   denoise: boolean;
   onDenoiseChange: (val: boolean) => void;
+  onError: (msg: string) => void;
 }
 
-const UploadCard: React.FC<UploadCardProps> = ({ onFileSelect, selectedFile, onClear, onAnalyze, disabled, lat, lon, onLocationUpdate, denoise, onDenoiseChange }) => {
+const UploadCard: React.FC<UploadCardProps> = ({ onFileSelect, selectedFile, onClear, onAnalyze, disabled, lat, lon, onLocationUpdate, denoise, onDenoiseChange, onError }) => {
   const theme = useTheme();
   const navigate = useNavigate();
   const [locError, setLocError] = useState<string>('');
@@ -47,8 +48,15 @@ const UploadCard: React.FC<UploadCardProps> = ({ onFileSelect, selectedFile, onC
     }
   }, [onFileSelect]);
 
+  const onDropRejected = useCallback((fileRejections: any[]) => {
+    if (fileRejections.length > 0) {
+      onError('Invalid file. Please upload a supported audio file under 100MB.');
+    }
+  }, [onError]);
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    onDropRejected,
     accept: {
       'audio/wav': ['.wav'],
       'audio/mpeg': ['.mp3'],

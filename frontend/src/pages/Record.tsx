@@ -2,23 +2,25 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Container, Box, Typography, Button, IconButton, Chip } from '@mui/material';
 import MicIcon from '@mui/icons-material/Mic';
 import StopIcon from '@mui/icons-material/Stop';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import LiveWaveform from '../components/LiveWaveform';
 import CurrentDetection from '../components/CurrentDetection';
 import DetectionList from '../components/DetectionList';
-import ErrorDialog from '../components/ErrorDialog';
 import { birdApi } from '../services/birdApi';
 import { useLiveRecording } from '../hooks/useLiveRecording';
 import { useBirdHistory } from '../hooks/useBirdHistory';
+import { useSnackbar } from '../contexts/SnackbarContext';
 import type { BirdDetection } from '../types';
 
 const Record: React.FC = () => {
-  const [denoise, setDenoise] = useState<boolean>(true);
-  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [denoise, setDenoise] = useState<boolean>(false);
   const [liveDetections, setLiveDetections] = useState<BirdDetection[]>([]);
   const [activeDetectionIndex, setActiveDetectionIndex] = useState<number | null>(null);
   const [lat, setLat] = useState<number | null>(null);
   const [lon, setLon] = useState<number | null>(null);
   const [locationFilter] = useState<boolean>(false);
+  const { showSnackbar } = useSnackbar();
 
   const { addDetections } = useBirdHistory();
 
@@ -41,6 +43,7 @@ const Record: React.FC = () => {
       const data = await birdApi.analyzeAudio({ 
         file: chunkFile, 
         denoise,
+        fastMode: true,
         ...(locationFilter && lat && { lat }),
         ...(locationFilter && lon && { lon })
       });
@@ -57,10 +60,17 @@ const Record: React.FC = () => {
       }
     } catch (error) {
       console.error("Live chunk analysis failed:", error);
+      showSnackbar("Live chunk analysis failed.", 'error');
     }
   };
 
-  const { isRecording, recordingTime, stream, startRecording, stopRecording } = useLiveRecording(handleChunkReady);
+  const { isRecording, isPaused, recordingTime, stream, startRecording, pauseRecording, resumeRecording, stopRecording } = useLiveRecording(handleChunkReady);
+
+  const handleStartRecording = () => {
+    setLiveDetections([]);
+    setActiveDetectionIndex(null);
+    startRecording();
+  };
 
   const formatTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
@@ -90,21 +100,26 @@ const Record: React.FC = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           {isRecording ? (
-            <IconButton color="error" onClick={stopRecording} sx={{ bgcolor: 'rgba(211,47,47,0.1)', '&:hover': { bgcolor: 'rgba(211,47,47,0.2)' } }}>
-              <StopIcon />
-            </IconButton>
+            <>
+              <IconButton color="warning" onClick={isPaused ? resumeRecording : pauseRecording} sx={{ bgcolor: 'rgba(237,108,2,0.1)', '&:hover': { bgcolor: 'rgba(237,108,2,0.2)' } }}>
+                {isPaused ? <PlayArrowIcon /> : <PauseIcon />}
+              </IconButton>
+              <IconButton color="error" onClick={stopRecording} sx={{ bgcolor: 'rgba(211,47,47,0.1)', '&:hover': { bgcolor: 'rgba(211,47,47,0.2)' } }}>
+                <StopIcon />
+              </IconButton>
+            </>
           ) : (
-            <IconButton color="secondary" onClick={startRecording} sx={{ bgcolor: 'rgba(216,243,220,0.1)', '&:hover': { bgcolor: 'rgba(216,243,220,0.2)' } }}>
+            <IconButton color="secondary" onClick={handleStartRecording} sx={{ bgcolor: 'rgba(216,243,220,0.1)', '&:hover': { bgcolor: 'rgba(216,243,220,0.2)' } }}>
               <MicIcon />
             </IconButton>
           )}
           <Box>
             <Typography variant="h6" sx={{ fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: 1 }}>
-              {isRecording && <Box component="span" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: 'error.main', animation: 'pulse-glow-error 2s infinite' }} />}
-              {isRecording ? 'LIVE' : 'Ready'}
+              {isRecording && !isPaused && <Box component="span" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: 'error.main', animation: 'pulse-glow-error 2s infinite' }} />}
+              {isRecording ? (isPaused ? 'PAUSED' : 'LIVE') : 'Ready'}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {isRecording ? 'Recording from Microphone' : 'Start recording to detect bird species'}
+              {isRecording ? (isPaused ? 'Recording paused' : 'Recording from Microphone') : 'Start recording to detect bird species'}
             </Typography>
           </Box>
         </Box>
@@ -125,7 +140,7 @@ const Record: React.FC = () => {
           <Typography variant="h1" sx={{ mb: 2 }}>🎤</Typography>
           <Typography variant="h5" gutterBottom>Ready to Start Live Monitoring</Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>Start recording to detect bird species in real time.</Typography>
-          <Button variant="contained" color="secondary" size="large" onClick={startRecording} startIcon={<MicIcon />}>
+          <Button variant="contained" color="secondary" size="large" onClick={handleStartRecording} startIcon={<MicIcon />}>
             Start Recording
           </Button>
         </Box>
@@ -135,7 +150,7 @@ const Record: React.FC = () => {
           <Box sx={{ mb: 4 }}>
             <LiveWaveform
               stream={stream}
-              isRecording={isRecording}
+              isRecording={isRecording && !isPaused}
               detections={liveDetections}
               activeDetectionIndex={activeDetectionIndex}
               onDetectionSelect={setActiveDetectionIndex}
@@ -175,13 +190,6 @@ const Record: React.FC = () => {
           </Box>
         </>
       )}
-
-      {/* Restore ErrorDialog */}
-      <ErrorDialog
-        open={!!errorMsg}
-        message={errorMsg}
-        onClose={() => setErrorMsg('')}
-      />
     </Container>
   );
 };

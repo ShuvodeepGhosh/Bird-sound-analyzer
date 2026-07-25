@@ -4,16 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import UploadCard from '../components/UploadCard';
 import LoadingOverlay from '../components/LoadingOverlay';
-import ErrorDialog from '../components/ErrorDialog';
 import { birdApi } from '../services/birdApi';
+import { useSnackbar } from '../contexts/SnackbarContext';
 
 const Upload: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [lat, setLat] = useState<number | undefined>();
   const [lon, setLon] = useState<number | undefined>();
   const [denoise, setDenoise] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string>('');
   const navigate = useNavigate();
+  const { showSnackbar } = useSnackbar();
 
   const mutation = useMutation({
     mutationFn: birdApi.analyzeAudio,
@@ -26,7 +26,7 @@ const Upload: React.FC = () => {
     },
     onError: (error: any) => {
       const msg = error.response?.data?.message || error.message || 'An unexpected error occurred during analysis.';
-      setErrorMsg(msg);
+      showSnackbar(msg, 'error');
     }
   });
 
@@ -44,6 +44,7 @@ const Upload: React.FC = () => {
         }}
         denoise={denoise}
         onDenoiseChange={setDenoise}
+        onError={(msg) => showSnackbar(msg, 'error')}
         onAnalyze={() => {
           if (file) mutation.mutate({ file, lat, lon, denoise });
         }}
@@ -51,12 +52,6 @@ const Upload: React.FC = () => {
       />
 
       <LoadingOverlay open={mutation.isPending} />
-
-      <ErrorDialog
-        open={!!errorMsg}
-        message={errorMsg}
-        onClose={() => setErrorMsg('')}
-      />
     </Container>
   );
 };

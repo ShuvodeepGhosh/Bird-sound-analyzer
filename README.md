@@ -131,6 +131,9 @@ Open a terminal in the project root and run:
 # Using Podman
 podman compose up -d --build
 
+# If podman-compose is not recognized on Windows (and installed via pip)
+python -m podman_compose up -d --build
+
 # Or using Docker
 docker-compose up -d --build
 ```

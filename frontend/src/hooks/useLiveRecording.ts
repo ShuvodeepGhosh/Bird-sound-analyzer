@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 
 export const useLiveRecording = (onChunkReady: (file: File, offset: number) => void) => {
   const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
@@ -10,6 +11,7 @@ export const useLiveRecording = (onChunkReady: (file: File, offset: number) => v
   const timerRef = useRef<number | null>(null);
   const chunkTimerRef = useRef<number | null>(null);
   const isRecordingRef = useRef<boolean>(false);
+  const isPausedRef = useRef<boolean>(false);
   const currentChunkStartRef = useRef<number>(0);
 
   const stopTracks = useCallback(() => {
@@ -28,6 +30,7 @@ export const useLiveRecording = (onChunkReady: (file: File, offset: number) => v
   useEffect(() => {
     return () => {
       isRecordingRef.current = false;
+      isPausedRef.current = false;
       if (timerRef.current) clearInterval(timerRef.current);
       if (chunkTimerRef.current) clearTimeout(chunkTimerRef.current);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
@@ -63,9 +66,11 @@ export const useLiveRecording = (onChunkReady: (file: File, offset: number) => v
         // Ensure this onstop is from the CURRENT active recording session, 
         // preventing race conditions if the user rapidly stopped and restarted.
         if (isRecordingRef.current && mediaRecorderRef.current === mediaRecorder) {
-          onChunkReady(file, currentChunkStartRef.current);
-          currentChunkStartRef.current += 5; 
-          startNewChunk(activeStream);
+          if (!isPausedRef.current) {
+            onChunkReady(file, currentChunkStartRef.current);
+            currentChunkStartRef.current += 3; 
+            startNewChunk(activeStream);
+          }
         }
       }
     };
@@ -76,16 +81,24 @@ export const useLiveRecording = (onChunkReady: (file: File, offset: number) => v
       if (mediaRecorder.state === 'recording') {
         mediaRecorder.stop();
       }
-    }, 5000);
+    }, 3000);
   }, [onChunkReady]);
 
   const startRecording = async () => {
     if (isRecordingRef.current) return; // Prevent double execution
     
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const newStream = await navigator.mediaDevices.getUserMedia({ 
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        } 
+      });
       setStream(newStream);
       isRecordingRef.current = true;
+      isPausedRef.current = false;
+      setIsPaused(false);
       currentChunkStartRef.current = 0;
       setIsRecording(true);
       setRecordingTime(0);
@@ -94,7 +107,9 @@ export const useLiveRecording = (onChunkReady: (file: File, offset: number) => v
       
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = window.setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
+        if (!isPausedRef.current) {
+          setRecordingTime((prev) => prev + 1);
+        }
       }, 1000);
       
     } catch (err) {
@@ -103,9 +118,33 @@ export const useLiveRecording = (onChunkReady: (file: File, offset: number) => v
     }
   };
 
+  const pauseRecording = () => {
+    if (!isRecordingRef.current || isPausedRef.current) return;
+    isPausedRef.current = true;
+    setIsPaused(true);
+    
+    if (chunkTimerRef.current) {
+      clearTimeout(chunkTimerRef.current);
+      chunkTimerRef.current = null;
+    }
+    
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const resumeRecording = () => {
+    if (!isRecordingRef.current || !isPausedRef.current || !stream) return;
+    isPausedRef.current = false;
+    setIsPaused(false);
+    startNewChunk(stream);
+  };
+
   const stopRecording = () => {
     isRecordingRef.current = false;
+    isPausedRef.current = false;
     setIsRecording(false);
+    setIsPaused(false);
     
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -126,9 +165,12 @@ export const useLiveRecording = (onChunkReady: (file: File, offset: number) => v
 
   return {
     isRecording,
+    isPaused,
     recordingTime,
     stream,
     startRecording,
+    pauseRecording,
+    resumeRecording,
     stopRecording
   };
 };
