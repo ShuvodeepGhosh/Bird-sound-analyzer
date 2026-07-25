@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react';
-import { Snackbar, Alert, Slide } from '@mui/material';
-import type { AlertColor, SlideProps } from '@mui/material';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import type { ReactNode } from 'react';
+import { Snackbar, Alert } from '@mui/material';
+import type { AlertColor } from '@mui/material';
 
 export interface SnackbarMessage {
   message: string;
@@ -13,10 +14,6 @@ interface SnackbarContextType {
 }
 
 const SnackbarContext = createContext<SnackbarContextType | undefined>(undefined);
-
-function SlideTransition(props: SlideProps) {
-  return <Slide {...props} direction="down" />;
-}
 
 export const SnackbarProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [snackPack, setSnackPack] = useState<readonly SnackbarMessage[]>([]);
@@ -39,7 +36,7 @@ export const SnackbarProvider: React.FC<{ children: ReactNode }> = ({ children }
     setSnackPack((prev) => [...prev, { message, key: new Date().getTime(), severity }]);
   }, []);
 
-  const handleClose = (event: React.SyntheticEvent | Event, reason?: string) => {
+  const handleClose = (_event: React.SyntheticEvent | Event, reason?: string) => {
     if (reason === 'clickaway') {
       return;
     }
@@ -58,8 +55,7 @@ export const SnackbarProvider: React.FC<{ children: ReactNode }> = ({ children }
         open={open}
         autoHideDuration={6000}
         onClose={handleClose}
-        TransitionComponent={SlideTransition}
-        TransitionProps={{ onExited: handleExited }}
+        slotProps={{ transition: { onExited: handleExited } }}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert
