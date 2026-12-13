@@ -15,7 +15,24 @@ class BirdDetection(BaseModel):
     iucn_category: str | None = Field(None, description="IUCN Red List Category")
 
 class BirdAnalysisResponse(BaseModel):
+    id: str | None = Field(None, description="Persisted session ID for shareable URLs")
     filename: str = Field(..., description="Original filename of the analyzed audio")
     duration_seconds: float = Field(..., description="Total duration of the audio in seconds")
     analysis_time_ms: int = Field(..., description="Time taken to run BirdNET analysis in milliseconds")
     detections: List[BirdDetection] = Field(default_factory=list, description="List of detected birds")
+    created_at: str | None = Field(None, description="ISO UTC timestamp when this analysis was created")
+    lat: float | None = Field(None, description="Latitude used for analysis, if provided")
+    lon: float | None = Field(None, description="Longitude used for analysis, if provided")
+
+
+class AnalysisSessionSummary(BaseModel):
+    id: str
+    filename: str
+    duration_seconds: float
+    analysis_time_ms: int
+    unique_species_count: int
+    total_detections: int
+    lat: float | None = None
+    lon: float | None = None
+    created_at: str
+    top_species: List[str] = Field(default_factory=list)

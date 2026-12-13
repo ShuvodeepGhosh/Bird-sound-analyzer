@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { theme } from './theme/theme';
 import { SnackbarProvider } from './contexts/SnackbarContext';
+import { HistoryProvider } from './contexts/HistoryContext';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,7 +25,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
         <ThemeProvider theme={theme}>
           <CssBaseline />
           <SnackbarProvider>
-            <App />
+            <HistoryProvider>
+              <App />
+            </HistoryProvider>
           </SnackbarProvider>
         </ThemeProvider>
       </QueryClientProvider>

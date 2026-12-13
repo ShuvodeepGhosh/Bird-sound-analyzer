@@ -9,9 +9,10 @@ interface DetectionListProps {
   activeDetectionIndex?: number | null;
   onDetectionSelect?: (index: number | null) => void;
   isLiveFeed?: boolean;
+  audioUrl?: string;
 }
 
-const DetectionList: React.FC<DetectionListProps> = ({ detections, activeDetectionIndex, onDetectionSelect, isLiveFeed = false }) => {
+const DetectionList: React.FC<DetectionListProps> = ({ detections, activeDetectionIndex, onDetectionSelect, isLiveFeed = false, audioUrl }) => {
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -96,6 +97,7 @@ const DetectionList: React.FC<DetectionListProps> = ({ detections, activeDetecti
                 isActive={isCardActive}
                 activeDetectionIndex={activeDetectionIndex}
                 color={getSpeciesColor(group[0].det.common_name)}
+                audioUrl={audioUrl}
                 onTimestampClick={(originalIndex) => {
                   if (onDetectionSelect) onDetectionSelect(originalIndex);
                 }}

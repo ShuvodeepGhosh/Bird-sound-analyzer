@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Container, Box, Typography, Button, IconButton, Chip } from '@mui/material';
 import MicIcon from '@mui/icons-material/Mic';
 import StopIcon from '@mui/icons-material/Stop';
@@ -9,7 +9,8 @@ import CurrentDetection from '../components/CurrentDetection';
 import DetectionList from '../components/DetectionList';
 import { birdApi } from '../services/birdApi';
 import { useLiveRecording } from '../hooks/useLiveRecording';
-import { useBirdHistory } from '../hooks/useBirdHistory';
+import { useBirdHistory, backfillMetadata, lacksMetadata } from '../hooks/useBirdHistory';
+import type { SpeciesInfo } from '../hooks/useBirdHistory';
 import { useSnackbar } from '../contexts/SnackbarContext';
 import type { BirdDetection } from '../types';
 
@@ -19,10 +20,14 @@ const Record: React.FC = () => {
   const [activeDetectionIndex, setActiveDetectionIndex] = useState<number | null>(null);
   const [lat, setLat] = useState<number | null>(null);
   const [lon, setLon] = useState<number | null>(null);
-  const [locationFilter] = useState<boolean>(false);
+  const [locationFilter, setLocationFilter] = useState<boolean>(false);
   const { showSnackbar } = useSnackbar();
 
-  const { addDetections } = useBirdHistory();
+  const { addDetections, updateSpeciesInfo } = useBirdHistory();
+
+  // Species info lookups: 'pending' while in flight, SpeciesInfo when done, null when failed.
+  const speciesInfoRef = useRef<Map<string, SpeciesInfo | 'pending' | null>>(new Map());
+  const hasLocation = lat != null && lon != null;
 
   useEffect(() => {
     if ('geolocation' in navigator) {
@@ -30,6 +35,7 @@ const Record: React.FC = () => {
         (position) => {
           setLat(position.coords.latitude);
           setLon(position.coords.longitude);
+          setLocationFilter(true);
         },
         (error) => {
           console.warn("Geolocation error:", error.message);
@@ -38,25 +44,64 @@ const Record: React.FC = () => {
     }
   }, []);
 
+  const fetchSpeciesInfo = useCallback((scientificName: string) => {
+    if (speciesInfoRef.current.has(scientificName)) return;
+    speciesInfoRef.current.set(scientificName, 'pending');
+    birdApi.getSpeciesInfo(scientificName)
+      .then((info: SpeciesInfo) => {
+        speciesInfoRef.current.set(scientificName, info ?? null);
+        if (!info) return;
+        setLiveDetections(prev => {
+          let changed = false;
+          const next = prev.map(d => {
+            if (d.scientific_name !== scientificName) return d;
+            const merged = backfillMetadata(d, info);
+            if (merged !== d) changed = true;
+            return merged;
+          });
+          return changed ? next : prev;
+        });
+        updateSpeciesInfo(scientificName, info);
+      })
+      .catch((err) => {
+        speciesInfoRef.current.set(scientificName, null);
+        console.warn(`Failed to fetch species info for ${scientificName}:`, err);
+      });
+  }, [updateSpeciesInfo]);
+
   const handleChunkReady = async (chunkFile: File, offset: number) => {
     try {
+      const sendLocation = locationFilter && lat != null && lon != null;
       const data = await birdApi.analyzeAudio({ 
         file: chunkFile, 
         denoise,
         fastMode: true,
-        ...(locationFilter && lat && { lat }),
-        ...(locationFilter && lon && { lon })
+        ...(sendLocation ? { lat, lon } : {}),
       });
 
-      const adjustedDetections = data.detections.map(d => ({
-        ...d,
-        start_time: d.start_time + offset,
-        end_time: d.end_time + offset
-      }));
+      const adjustedDetections = data.detections.map(d => {
+        let det = {
+          ...d,
+          start_time: d.start_time + offset,
+          end_time: d.end_time + offset
+        };
+        if (lacksMetadata(det)) {
+          const cached = speciesInfoRef.current.get(det.scientific_name);
+          if (cached && cached !== 'pending') {
+            det = backfillMetadata(det, cached);
+          }
+        }
+        return det;
+      });
 
       if (adjustedDetections.length > 0) {
         setLiveDetections(prev => [...prev, ...adjustedDetections]);
-        addDetections(adjustedDetections);
+        addDetections(adjustedDetections, sendLocation ? { lat, lon } : undefined);
+
+        const missing = new Set(
+          adjustedDetections.filter(lacksMetadata).map(d => d.scientific_name)
+        );
+        missing.forEach(fetchSpeciesInfo);
       }
     } catch (error) {
       console.error("Live chunk analysis failed:", error);
@@ -169,6 +214,17 @@ const Record: React.FC = () => {
               onClick={() => setDenoise(!denoise)}
               color={denoise ? "secondary" : "default"}
               sx={{ cursor: 'pointer' }}
+            />
+            <Chip
+              label={
+                hasLocation
+                  ? (locationFilter ? "Location Filter: ON" : "Location Filter: OFF")
+                  : "Location Filter: Unavailable"
+              }
+              onClick={hasLocation ? () => setLocationFilter(prev => !prev) : undefined}
+              disabled={!hasLocation}
+              color={hasLocation && locationFilter ? "secondary" : "default"}
+              sx={{ cursor: hasLocation ? 'pointer' : 'default' }}
             />
           </Box>
 

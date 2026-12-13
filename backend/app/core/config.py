@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     DEFAULT_LATITUDE: float = -1.0 # Or default valid value, BirdNET uses -1 for unknown
     DEFAULT_LONGITUDE: float = -1.0
     BIRDNET_COMMAND: str = "birdnet-analyze"
+    XENO_CANTO_API_KEY: str = ""
 
     
     model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")

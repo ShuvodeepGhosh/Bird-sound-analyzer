@@ -1,6 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import { Card, CardContent, Typography, Button, Box, useTheme, Chip, IconButton, Switch, FormControlLabel } from '@mui/material';
+import { Card, CardContent, Typography, Button, Box, useTheme, Chip, IconButton, Switch, FormControlLabel, Slider, Collapse, TextField } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import TuneIcon from '@mui/icons-material/Tune';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { useNavigate } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import WaveformPlayer from './WaveformPlayer';
@@ -16,13 +19,38 @@ interface UploadCardProps {
   onLocationUpdate?: (lat: number, lon: number) => void;
   denoise: boolean;
   onDenoiseChange: (val: boolean) => void;
+  minConfidence: number;
+  onMinConfidenceChange: (val: number) => void;
+  sensitivity: number;
+  onSensitivityChange: (val: number) => void;
+  recordingDate: string;
+  onRecordingDateChange: (val: string) => void;
   onError: (msg: string) => void;
 }
 
-const UploadCard: React.FC<UploadCardProps> = ({ onFileSelect, selectedFile, onClear, onAnalyze, disabled, lat, lon, onLocationUpdate, denoise, onDenoiseChange, onError }) => {
+const UploadCard: React.FC<UploadCardProps> = ({
+  onFileSelect,
+  selectedFile,
+  onClear,
+  onAnalyze,
+  disabled,
+  lat,
+  lon,
+  onLocationUpdate,
+  denoise,
+  onDenoiseChange,
+  minConfidence,
+  onMinConfidenceChange,
+  sensitivity,
+  onSensitivityChange,
+  recordingDate,
+  onRecordingDateChange,
+  onError,
+}) => {
   const theme = useTheme();
   const navigate = useNavigate();
   const [locError, setLocError] = useState<string>('');
+  const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   
   const handleGetLocation = () => {
     if ('geolocation' in navigator) {
@@ -86,7 +114,7 @@ const UploadCard: React.FC<UploadCardProps> = ({ onFileSelect, selectedFile, onC
           Supported formats: .wav, .mp3, .flac, .ogg, .m4a (Max 100MB)
         </Typography>
 
-        <Box sx={{ mb: 4, display: 'flex', justifyContent: 'center', p: 1.5, borderRadius: 3, background: 'rgba(216, 243, 220, 0.1)', border: '1px solid rgba(216, 243, 220, 0.2)' }}>
+        <Box sx={{ mb: 2, display: 'flex', justifyContent: 'center', p: 1.5, borderRadius: 3, background: 'rgba(216, 243, 220, 0.1)', border: '1px solid rgba(216, 243, 220, 0.2)' }}>
           <FormControlLabel
             control={
               <Switch
@@ -101,6 +129,67 @@ const UploadCard: React.FC<UploadCardProps> = ({ onFileSelect, selectedFile, onC
               </Typography>
             }
           />
+        </Box>
+
+        <Box sx={{ mb: 3 }}>
+          <Button
+            size="small"
+            color="secondary"
+            startIcon={<TuneIcon />}
+            endIcon={showAdvanced ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+            onClick={() => setShowAdvanced((v) => !v)}
+            sx={{ display: 'flex', mx: 'auto', textTransform: 'none' }}
+          >
+            Detection Settings (Confidence {Math.round(minConfidence * 100)}% · Sensitivity {sensitivity.toFixed(2)})
+          </Button>
+          <Collapse in={showAdvanced}>
+            <Box sx={{ mt: 1.5, p: 2.5, borderRadius: 3, bgcolor: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <Box sx={{ mb: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                  <Typography variant="caption" color="text.secondary">Minimum Confidence</Typography>
+                  <Typography variant="caption" color="secondary.main" sx={{ fontWeight: 700 }}>{Math.round(minConfidence * 100)}%</Typography>
+                </Box>
+                <Slider
+                  value={minConfidence}
+                  onChange={(_, v) => onMinConfidenceChange(v as number)}
+                  min={0.1}
+                  max={0.95}
+                  step={0.05}
+                  size="small"
+                  color="secondary"
+                  disabled={disabled}
+                />
+              </Box>
+              <Box sx={{ mb: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                  <Typography variant="caption" color="text.secondary">BirdNET Sensitivity</Typography>
+                  <Typography variant="caption" color="secondary.main" sx={{ fontWeight: 700 }}>{sensitivity.toFixed(2)}</Typography>
+                </Box>
+                <Slider
+                  value={sensitivity}
+                  onChange={(_, v) => onSensitivityChange(v as number)}
+                  min={0.5}
+                  max={1.5}
+                  step={0.05}
+                  size="small"
+                  color="secondary"
+                  disabled={disabled}
+                />
+              </Box>
+              <Box>
+                <TextField
+                  label="Recording Date (optional, for seasonal filtering)"
+                  type="date"
+                  size="small"
+                  fullWidth
+                  value={recordingDate}
+                  onChange={(e) => onRecordingDateChange(e.target.value)}
+                  disabled={disabled}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                />
+              </Box>
+            </Box>
+          </Collapse>
         </Box>
 
         {!selectedFile ? (
@@ -149,7 +238,7 @@ const UploadCard: React.FC<UploadCardProps> = ({ onFileSelect, selectedFile, onC
             <WaveformPlayer file={selectedFile} />
             
             <Box sx={{ mt: 4, mb: 1 }}>
-              {lat && lon ? (
+              {lat != null && lon != null ? (
                 <Typography variant="body2" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                   Location set: {lat.toFixed(4)}, {lon.toFixed(4)}

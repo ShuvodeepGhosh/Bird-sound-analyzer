@@ -2,10 +2,12 @@ import React from 'react';
 import { AppBar, Toolbar, Box, Typography, Button } from '@mui/material';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import BookIcon from '@mui/icons-material/Book';
+import ExploreIcon from '@mui/icons-material/Explore';
 
 const Navbar: React.FC = () => {
   const location = useLocation();
   const isHistoryActive = location.pathname === '/history';
+  const isNearbyActive = location.pathname === '/nearby';
 
   return (
     <AppBar position="static" color="transparent" elevation={0} sx={{ borderBottom: '1px solid #2A2A2A' }}>
@@ -16,7 +18,25 @@ const Navbar: React.FC = () => {
           </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', gap: 2 }}>
+        <Box sx={{ display: 'flex', gap: 1.5 }}>
+          <Button
+            component={RouterLink}
+            to="/nearby"
+            variant={isNearbyActive ? "contained" : "outlined"}
+            color="secondary"
+            startIcon={<ExploreIcon />}
+            sx={{
+              fontWeight: 'bold',
+              borderRadius: '20px',
+              textTransform: 'none',
+              fontSize: '1rem',
+              px: 2.5,
+              py: 0.7,
+              borderColor: isNearbyActive ? 'transparent' : 'rgba(216, 243, 220, 0.3)',
+            }}
+          >
+            Nearby Birds
+          </Button>
           <Button
             component={RouterLink}
             to="/history"
@@ -27,9 +47,9 @@ const Navbar: React.FC = () => {
               fontWeight: 'bold',
               borderRadius: '20px',
               textTransform: 'none',
-              fontSize: '1.2rem',
-              px: 3,
-              py: 0.8,
+              fontSize: '1rem',
+              px: 2.5,
+              py: 0.7,
               borderColor: isHistoryActive ? 'transparent' : 'rgba(216, 243, 220, 0.3)',
               color: isHistoryActive ? 'primary.contrastText' : 'primary.light',
               '&:hover': {

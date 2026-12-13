@@ -37,6 +37,7 @@ pnpm-debug.log*
 # App-generated artifacts
 backend/output/
 backend/uploads/
+*.db
 
 # OS / editor files
 .DS_Store

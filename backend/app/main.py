@@ -19,7 +19,12 @@ setup_logging()
 async def lifespan(app: FastAPI):
     # Initialize the BirdNET model into memory on startup
     get_analyzer()
-    yield
+    try:
+        yield
+    finally:
+        # Close the shared HTTP client used for species metadata lookups
+        from app.services.bird_info_service import bird_info_service
+        await bird_info_service.aclose()
 
 def create_app() -> FastAPI:
     app = FastAPI(

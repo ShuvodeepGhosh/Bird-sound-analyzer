@@ -6,6 +6,7 @@ import Upload from './pages/Upload';
 import Record from './pages/Record';
 import Results from './pages/Results';
 import History from './pages/History';
+import Nearby from './pages/Nearby';
 import NotFound from './pages/NotFound';
 import { Box } from '@mui/material';
 
@@ -36,7 +37,9 @@ const App: React.FC = () => {
           <Route path="/upload" element={<Upload />} />
           <Route path="/record" element={<Record />} />
           <Route path="/results" element={<Results />} />
+          <Route path="/results/:sessionId" element={<Results />} />
           <Route path="/history" element={<History />} />
+          <Route path="/nearby" element={<Nearby />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Box>
